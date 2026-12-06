@@ -11,7 +11,25 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // core-api (FastAPI) en desarrollo local
-    proxy: { '/api': { target: 'http://localhost:8000', rewrite: (p) => p.replace(/^\/api/, '') } },
+    allowedHosts: true,
+    // core-api (FastAPI) en desarrollo local o túnel de demostración
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api/, ''),
+      },
+    },
+  },
+  preview: {
+    port: 4173,
+    allowedHosts: true,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api/, ''),
+      },
+    },
   },
 });

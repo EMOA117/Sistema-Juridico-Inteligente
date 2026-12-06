@@ -20,12 +20,15 @@ def obtener(p: Principal, mediacion_id: UUID) -> dict | None:
             return None
         aprobaciones = {r["usuario_id"] for r in c.execute(
             "SELECT usuario_id FROM schema_odr.aprobacion_convenio WHERE convenio_id=%s", (v["id"],))}
+        tiene_firmas = bool(c.execute(
+            "SELECT 1 FROM schema_odr.firma_convenio WHERE convenio_id=%s LIMIT 1", (v["id"],)).fetchone())
         partes = c.execute("SELECT usuario_id, nombre, rol FROM nucleo_comun.parte WHERE conflicto_id=%s ORDER BY rol DESC",
                            (m["conflicto_id"],)).fetchall()
         mediador = c.execute("SELECT * FROM schema_odr.mediador_publico(%s)", (mediacion_id,)).fetchone()
     return {"id": str(v["id"]), "tipo": v["tipo"], "puntos_pendientes": v["puntos_pendientes"],
             "terminos": descifrar(v["terminos_acordados_cifrados"], f"convenio:{mediacion_id}"),
             "formalizado_en": v["formalizado_en"], "hash_sha256": v["hash_sha256"], "documento_id": v["documento_id"] and str(v["documento_id"]),
+            "tiene_firmas": tiene_firmas,
             "folio": m["folio"], "materia": m["materia"], "estado_mediacion": m["estado"], "mediador": mediador,
             "partes": [{"nombre": x["nombre"], "rol": x["rol"], "aprobo": x["usuario_id"] in aprobaciones,
                         "soy_yo": x["usuario_id"] == p.usuario_id} for x in partes],

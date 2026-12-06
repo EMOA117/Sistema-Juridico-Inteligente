@@ -46,8 +46,11 @@ def test_convenio_total_firmado_formalizado_y_verificable(app, negociacion, crea
     assert fin["formalizado"] is True
 
     v = actor.get(f"/mediaciones/{mid}/convenio").json()
-    assert v["formalizado_en"] and v["hash_sha256"] == fin["hash_sha256"]
+    assert v["formalizado_en"] and v["hash_sha256"] == fin["hash_sha256"] and v["tiene_firmas"] is True
     pdf = actor.app.get(f"/documentos/{v['documento_id']}", headers=actor.h).content
+    assert med.get(f"/mediaciones/{mid}/convenio").json()["documento_id"] == v["documento_id"]
+    assert med.app.get(f"/documentos/{v['documento_id']}", headers=med.h).content == pdf
+    assert otra.app.get(f"/documentos/{v['documento_id']}", headers=otra.h).content == pdf
     estados = _firmas_validas(pdf)
     assert len(estados) == 3 and all(s.intact and s.valid and s.trusted and s.timestamp_validity for s in estados)
 

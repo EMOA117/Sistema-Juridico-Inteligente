@@ -71,6 +71,7 @@ export default function MisAsuntos() {
 
 function TarjetaAsunto({ c, mediacion, expediente }: { c: Conflicto; mediacion?: MediacionResumen; expediente?: ExpedienteResumen }) {
   const judicialRuta = c.estado === 'CANALIZADO' || !!expediente;
+  const tieneConvenioFirmado = !!mediacion && ['ACUERDO_TOTAL', 'ACUERDO_PARCIAL'].includes(mediacion.resultado ?? '');
   return (
     <article className="tarjeta">
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -79,8 +80,14 @@ function TarjetaAsunto({ c, mediacion, expediente }: { c: Conflicto; mediacion?:
           {expediente && <Folio ruta="judicial">EXP {expediente.numero}</Folio>}
           <span className="texto-2">{t(c.materia)}</span>
         </span>
-        <Estado tono={tonoDe(expediente?.estado ?? c.estado)}>
-          {expediente ? `Expediente: ${t(expediente.estado)}` : mediacion && c.estado === 'EN_MEDIACION' ? t(mediacion.estado) : t(c.estado)}
+        <Estado tono={tonoDe(expediente?.estado ?? (tieneConvenioFirmado ? mediacion!.resultado! : c.estado))}>
+          {expediente
+            ? `Expediente: ${t(expediente.estado)}`
+            : mediacion && c.estado === 'EN_MEDIACION'
+              ? t(mediacion.estado)
+              : tieneConvenioFirmado
+                ? `${t(c.estado)} · ${t(mediacion!.resultado)}`
+                : t(c.estado)}
         </Estado>
       </div>
       <h2 className="titulo-serif" style={{ fontSize: 24 }}>
@@ -96,6 +103,12 @@ function TarjetaAsunto({ c, mediacion, expediente }: { c: Conflicto; mediacion?:
           <Link className="boton" to={`/ciudadano/orientacion?conflicto=${c.id}`}>Continuar asesoría</Link>}
         {mediacion && ['INVITACION_ENVIADA', 'EN_NEGOCIACION', 'CON_MEDIADOR', 'PENDIENTE_FORMALIZACION'].includes(mediacion.estado) &&
           <Link className="boton jade" to={`/ciudadano/negociacion/${mediacion.id}`}>Ir a la sala</Link>}
+        {mediacion && mediacion.estado === 'PENDIENTE_FORMALIZACION' &&
+          <Link className="boton secundario" to={`/ciudadano/convenio/${mediacion.id}`}>Revisar convenio</Link>}
+        {tieneConvenioFirmado &&
+          <Link className="boton jade" to={`/ciudadano/convenio/${mediacion!.id}`}>Ver convenio firmado</Link>}
+        {mediacion && mediacion.estado === 'CONCLUIDA' &&
+          <Link className="boton secundario" to={`/ciudadano/negociacion/${mediacion.id}`}>Ver asunto</Link>}
         {c.soy_solicitante && c.estado === 'EN_ESPERA_DECISION' &&
           <Link className="boton toga" to={`/ciudadano/demanda/${c.id}`}>Continuar a la vía judicial</Link>}
         {c.soy_solicitante && c.estado === 'CANALIZADO' && !expediente &&

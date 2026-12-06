@@ -212,6 +212,7 @@ export interface Convenio {
   formalizado_en: string | null;
   hash_sha256: string | null;
   documento_id: string | null;
+  tiene_firmas?: boolean;
   folio: string;
   materia: Materia;
   estado_mediacion: EstadoMediacion;

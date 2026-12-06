@@ -21,7 +21,7 @@ export default function Convenio() {
   const { m, v } = datos;
   const yo = v?.partes.find((p) => p.soy_yo);
   const aceptada = m.propuestas.find((p) => p.estado === 'ACEPTADA');
-  const puedeRedactar = !m.mediador && !v?.formalizado_en && !!aceptada && ['EN_NEGOCIACION', 'PENDIENTE_FORMALIZACION'].includes(m.estado);
+  const puedeRedactar = !m.mediador && !v?.formalizado_en && !v?.tiene_firmas && !!aceptada && ['EN_NEGOCIACION', 'PENDIENTE_FORMALIZACION'].includes(m.estado);
 
   async function aprobar() {
     if (!confirm('¿Apruebas el texto del convenio? Después se te pedirá firmarlo.')) return;
@@ -73,7 +73,10 @@ export default function Convenio() {
               {yo && !yo.aprobo && !v.formalizado_en && <button type="button" className="boton jade" onClick={aprobar}>Aprobar texto del convenio</button>}
               <PanelFirmaConvenio mediacionId={id} convenio={v} alCambiar={recargar} />
               <AvisoConfidencial>Los términos acordados no se transfieren al expediente judicial.</AvisoConfidencial>
-              <Link to={`/ciudadano/negociacion/${id}`}>Volver a la sala</Link>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <Link to={`/ciudadano/negociacion/${id}`}>Volver a la sala</Link>
+                <Link to="/ciudadano">Mis asuntos</Link>
+              </div>
             </aside>
           </div>
         )}

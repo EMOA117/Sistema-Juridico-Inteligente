@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Estado, MensajeError } from '@/compartido/componentes';
 import { VentanaFirma } from '@/compartido/componentes/VentanaFirma';
-import { abrirDocumento, firma } from '@/compartido/servicios';
+import { abrirDocumento, descargarDocumento, firma } from '@/compartido/servicios';
 import { useSesion } from '@/compartido/servicios/sesion';
 import { useDatos } from '@/compartido/servicios/useDatos';
 import type { Convenio } from '@/compartido/tipos';
 
 export function PanelFirmaConvenio({ mediacionId, convenio: v, alCambiar }: { mediacionId: string; convenio: Convenio; alCambiar: () => void }) {
   const { usuario } = useSesion();
-  const { datos: firmas, recargar } = useDatos(() => firma.firmasConvenio(mediacionId), [mediacionId, v.formalizado_en]);
+  const { datos: firmas, recargar } = useDatos(
+    () => firma.firmasConvenio(mediacionId),
+    [mediacionId, v.formalizado_en, v.aprobado_por_todas, v.tiene_firmas],
+  );
   const [abierta, setAbierta] = useState(false);
   const [error, setError] = useState('');
 
@@ -35,7 +38,10 @@ export function PanelFirmaConvenio({ mediacionId, convenio: v, alCambiar }: { me
       )}
       {v.formalizado_en && v.documento_id && (
         <>
-          <button type="button" className="boton secundario" onClick={() => abrirDocumento(v.documento_id!).catch((e) => setError(e.message))}>Abrir convenio PDF firmado</button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="boton secundario" onClick={() => abrirDocumento(v.documento_id!).catch((e) => setError(e.message))}>Abrir convenio PDF firmado</button>
+            <button type="button" className="boton secundario" onClick={() => descargarDocumento(v.documento_id!, `Convenio-${v.folio}.pdf`).catch((e) => setError(e.message))}>Descargar PDF</button>
+          </div>
           <span className="mono pequeno texto-2" style={{ wordBreak: 'break-all' }}>SHA-256 {v.hash_sha256}</span>
           <Link to={`/verificar/${v.hash_sha256}`}>Verificar autenticidad</Link>
         </>

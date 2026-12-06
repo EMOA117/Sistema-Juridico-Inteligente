@@ -10,7 +10,12 @@ export function destinoDeAviso(a: Aviso, rol: string): string {
   if (rol === 'JUEZ') return '/juez';
   if (rol === 'MEDIADOR') return a.entidad === 'mediacion' ? `/mediador?m=${a.entidad_id}` : '/mediador';
   if (rol === 'ADMINISTRADOR') return '/admin/turno';
-  if (a.entidad === 'mediacion') return `/ciudadano/negociacion/${a.entidad_id}`;
+  if (a.entidad === 'mediacion') {
+    if (['CONVENIO_LISTO', 'CONVENIO_APROBADO', 'CONVENIO_FIRMADO', 'CONVENIO_FORMALIZADO'].includes(a.tipo)) {
+      return `/ciudadano/convenio/${a.entidad_id}`;
+    }
+    return `/ciudadano/negociacion/${a.entidad_id}`;
+  }
   if (a.entidad === 'expediente') return `/ciudadano/expediente/${a.entidad_id}`;
   return '/ciudadano';
 }

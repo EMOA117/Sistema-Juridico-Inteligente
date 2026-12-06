@@ -34,8 +34,9 @@ async def ciclo(_: FastAPI):
 
 def crear_app() -> FastAPI:
     app = FastAPI(title="Sistema Jurídico Inteligente · core-api", version="0.2.0", lifespan=ciclo)
-    app.add_middleware(CORSMiddleware, allow_origins=[config().origen_web], allow_credentials=False,
-                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
+    origenes = [o.strip() for o in config().origen_web.split(",") if o.strip()]
+    app.add_middleware(CORSMiddleware, allow_origins=origenes, allow_credentials=False,
+                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type", "Idempotency-Key"])
     errores.instalar(app)
     for r in ROUTERS:
         app.include_router(r)

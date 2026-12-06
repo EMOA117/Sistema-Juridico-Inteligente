@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AvisoConfidencial, Cargando, Estado, Folio, MensajeError, t, tonoDe } from '@/compartido/componentes';
 import { EncabezadoCiudadano } from '@/compartido/componentes/Layouts';
+import { contieneLenguajeViolento, MENSAJE_LENGUAJE_VIOLENTO } from '@/compartido/moderacion';
 import { odr } from '@/compartido/servicios';
 import { intentar, useDatos } from '@/compartido/servicios/useDatos';
 import type { EstadoPropuesta } from '@/compartido/tipos';
@@ -10,6 +11,7 @@ import { PanelSugerencia, PanelMediador } from './sala/Paneles';
 
 const textos: Record<EstadoPropuesta, string> = { PENDIENTE: '◷ Pendiente', ACEPTADA: '✓ Aceptada', RECHAZADA: '✕ Rechazada' };
 const ABIERTA = ['EN_NEGOCIACION', 'CON_MEDIADOR'];
+const CHAT_ABIERTO = ['EN_NEGOCIACION', 'CON_MEDIADOR', 'PENDIENTE_FORMALIZACION'];
 
 export default function SalaNegociacion() {
   const { id = '' } = useParams();
@@ -27,6 +29,10 @@ export default function SalaNegociacion() {
   async function enviar(e: FormEvent) {
     e.preventDefault();
     if (!texto.trim()) return;
+    if (contieneLenguajeViolento(texto)) {
+      setError(MENSAJE_LENGUAJE_VIOLENTO);
+      return;
+    }
     const ok = await intentar(() => (tipo === 'mensaje' ? odr.mensaje(id, texto) : odr.propuesta(id, texto)), setError);
     if (ok) { setTexto(''); recargar(); }
   }
@@ -40,6 +46,10 @@ export default function SalaNegociacion() {
     <div className="contenedor">{errorCarga ? <MensajeError>{errorCarga}</MensajeError> : <Cargando />}</div></div>;
 
   const abierta = ABIERTA.includes(m.estado);
+  const chatAbierto = CHAT_ABIERTO.includes(m.estado);
+  const envioActual = abierta ? tipo : 'mensaje';
+  const lenguajeInapropiado = contieneLenguajeViolento(texto);
+  const convenioFirmado = ['ACUERDO_TOTAL', 'ACUERDO_PARCIAL'].includes(m.resultado ?? '');
   const otra = m.partes.map((p) => p.nombre).join(' · ');
 
   return (
@@ -58,14 +68,17 @@ export default function SalaNegociacion() {
         </div>
 
         <AvisoConfidencial>
-          <strong>Espacio confidencial.</strong> Mensajes y propuestas no se transfieren al expediente judicial si deciden ir a juicio.
+          <strong>Espacio confidencial y libre de violencia.</strong> Mensajes y propuestas se moderan para mantener un diálogo respetuoso y nunca se transfieren al expediente judicial si deciden ir a juicio.
         </AvisoConfidencial>
         <MensajeError>{error}</MensajeError>
         {m.estado === 'INVITACION_ENVIADA' && <p className="aviso-confidencial">Esperamos a que la otra parte acepte la invitación para abrir la conversación.</p>}
 
         <div className="fila">
           <section className="tarjeta" aria-labelledby="h-conv" style={{ flex: '2 1 520px', minWidth: 0 }}>
-            <h2 id="h-conv" className="titulo-serif" style={{ fontSize: 24 }}>Conversación</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h2 id="h-conv" className="titulo-serif" style={{ fontSize: 24 }}>Conversación</h2>
+              <span className="pequeno texto-2">Filtro de lenguaje pacífico activo</span>
+            </div>
             <div className="columna" aria-live="polite">
               {m.mensajes.length === 0 && <p className="texto-2">Aún no hay mensajes.</p>}
               {m.mensajes.map((x) => (
@@ -75,18 +88,19 @@ export default function SalaNegociacion() {
                 </div>
               ))}
             </div>
-            {abierta && (
+            {chatAbierto && (
               <form onSubmit={enviar} className="columna">
                 <div className="pestanas" role="tablist" aria-label="Tipo de envío">
-                  <button type="button" role="tab" aria-selected={tipo === 'mensaje'} onClick={() => setTipo('mensaje')}>Mensaje</button>
-                  {!m.soy_mediador && <button type="button" role="tab" aria-selected={tipo === 'propuesta'} onClick={() => setTipo('propuesta')}>Propuesta formal</button>}
+                  <button type="button" role="tab" aria-selected={envioActual === 'mensaje'} onClick={() => setTipo('mensaje')}>Mensaje</button>
+                  {abierta && !m.soy_mediador && <button type="button" role="tab" aria-selected={envioActual === 'propuesta'} onClick={() => setTipo('propuesta')}>Propuesta formal</button>}
                 </div>
+                {lenguajeInapropiado && <MensajeError>{MENSAJE_LENGUAJE_VIOLENTO}</MensajeError>}
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <label htmlFor="msg" className="solo-lector">{tipo === 'mensaje' ? 'Escribe tu mensaje' : 'Describe tu propuesta'}</label>
-                  <input id="msg" value={texto} maxLength={2000} onChange={(e) => setTexto(e.target.value)}
-                    placeholder={tipo === 'mensaje' ? 'Escribe tu mensaje…' : 'Ej. $10,000 al firmar y $5,000 a 60 días'}
-                    style={{ flex: 1, minHeight: 48, padding: '0 14px', border: '1.5px solid var(--borde-campo)', borderRadius: 4, minWidth: 0 }} />
-                  <button type="submit" className="boton jade">Enviar</button>
+                  <label htmlFor="msg" className="solo-lector">{envioActual === 'mensaje' ? 'Escribe tu mensaje' : 'Describe tu propuesta'}</label>
+                  <input id="msg" value={texto} maxLength={2000} onChange={(e) => { setTexto(e.target.value); if (error) setError(''); }}
+                    placeholder={envioActual === 'mensaje' ? 'Escribe tu mensaje con respeto…' : 'Ej. $10,000 al firmar y $5,000 a 60 días'}
+                    style={{ flex: 1, minHeight: 48, padding: '0 14px', border: `1.5px solid ${lenguajeInapropiado ? 'var(--error, #b91c1c)' : 'var(--borde-campo)'}`, borderRadius: 4, minWidth: 0 }} />
+                  <button type="submit" className="boton jade" disabled={!texto.trim() || lenguajeInapropiado}>Enviar</button>
                 </div>
               </form>
             )}
@@ -117,7 +131,17 @@ export default function SalaNegociacion() {
 
             <section className="tarjeta">
               {m.estado === 'PENDIENTE_FORMALIZACION' && <Link className="boton jade" to={`/ciudadano/convenio/${m.id}`}>Revisar convenio</Link>}
-              {abierta && !m.soy_mediador && <PanelMediador mediacion={m} alCambiar={recargar} alError={setError} />}
+              {convenioFirmado && (
+                <>
+                  <span className="titulo-seccion">Acuerdo formalizado</span>
+                  <p className="pequeno texto-2">Este asunto concluyó mediante {t(m.resultado).toLowerCase()} firmado electrónicamente.</p>
+                  <Link className="boton jade" to={`/ciudadano/convenio/${m.id}`}>Ver convenio firmado</Link>
+                </>
+              )}
+              {(abierta || m.mediador) && !m.soy_mediador && <PanelMediador mediacion={m} alCambiar={recargar} alError={setError} />}
+              {m.estado === 'CONCLUIDA' && !convenioFirmado && (
+                <p className="pequeno texto-2">La mediación concluyó con resultado: <strong>{t(m.resultado)}</strong>.</p>
+              )}
               {abierta && !m.soy_mediador && <button type="button" className="boton peligro" onClick={terminar}>Terminar sin acuerdo</button>}
             </section>
           </aside>

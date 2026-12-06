@@ -25,7 +25,7 @@ def carga(p: Principal) -> list[dict]:
     _admin(p)
     with transaccion(RolBD.ADMIN, p.usuario_id) as c:
         filas = c.execute("SELECT v.*, u.nombre FROM schema_judicial.v_carga_jueces v JOIN nucleo_comun.usuario u ON u.id=v.juez_id"
-                          " ORDER BY v.especialidad, v.expedientes_activos").fetchall()
+                          " WHERE u.activo ORDER BY v.especialidad, v.expedientes_activos, u.nombre").fetchall()
     return [{**f, "juez_id": str(f["juez_id"]), "juzgado_id": str(f["juzgado_id"])} for f in filas]
 
 
@@ -40,12 +40,11 @@ def asignar(p: Principal, expediente_id: UUID, juez_id: UUID) -> dict:
             raise NoEncontrado("Expediente no encontrado")
         if e["estado"] != "EN_TURNO":
             raise ReglaNegocio("El expediente ya fue asignado")
-        a = c.execute("SELECT juzgado_id, especialidad FROM schema_judicial.juez_adscripcion WHERE juez_id=%s",
+        a = c.execute("SELECT a.juzgado_id, a.especialidad FROM schema_judicial.juez_adscripcion a"
+                      " JOIN nucleo_comun.usuario u ON u.id=a.juez_id WHERE a.juez_id=%s AND u.activo",
                       (juez_id,)).fetchone()
         if not a:
-            raise ReglaNegocio("La persona elegida no está adscrita a un juzgado")
-        if a["especialidad"] != e["materia"]:
-            raise ReglaNegocio("La especialidad del juez no corresponde a la materia")
+            raise ReglaNegocio("La persona elegida no está activa o no está adscrita a un juzgado")
         c.execute("UPDATE schema_judicial.expediente SET juez_id=%s, juzgado_id=%s, estado='EN_REVISION' WHERE id=%s",
                   (juez_id, a["juzgado_id"], expediente_id))
         registrar(c, usuario_id=p.usuario_id, entidad="expediente", entidad_id=expediente_id, accion="TURNO_CONFIRMADO",

@@ -117,9 +117,27 @@ export const firma = {
 /** Descarga un documento oficial con la sesión actual y lo abre en una pestaña nueva. */
 export async function abrirDocumento(documentoId: string) {
   const ventana = window.open('', '_blank');
+  try {
+    const blob = await http<Blob>(`/documentos/${documentoId}`);
+    const url = URL.createObjectURL(blob);
+    if (ventana) ventana.location.href = url; else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    ventana?.close();
+    throw err;
+  }
+}
+
+/** Descarga directa de un documento oficial en PDF. */
+export async function descargarDocumento(documentoId: string, nombreArchivo = 'convenio-firmado.pdf') {
   const blob = await http<Blob>(`/documentos/${documentoId}`);
   const url = URL.createObjectURL(blob);
-  if (ventana) ventana.location.href = url; else window.location.href = url;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 

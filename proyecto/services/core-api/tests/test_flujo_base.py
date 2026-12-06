@@ -65,6 +65,19 @@ def test_ciudadano_no_usa_portal_administrativo(crear_usuario):
     assert crear_usuario().get("/admin/indicadores").status_code == 403
 
 
+def test_turno_lista_todos_los_jueces_y_permite_asignar_cualquiera(conflicto_orientado, crear_usuario):
+    actor, _, cid = conflicto_orientado()
+    did = actor.post(f"/conflictos/{cid}/canalizar").json()["demanda_id"]
+    texto = actor.post(f"/demandas/{did}/borrador", {"pretension": "Pago de lo prestado", "tipo_juicio": "Juicio oral civil"}).json()["texto"]
+    eid = actor.post(f"/demandas/{did}/confirmar", {"texto": texto}).json()["expediente_id"]
+    admin = crear_usuario("ADMINISTRADOR")
+    juez_familiar = crear_usuario("JUEZ", "FAMILIAR")
+    carga = admin.get("/admin/carga-jueces").json()
+    assert any(j["juez_id"] == str(juez_familiar.id) for j in carga)
+    assert admin.post(f"/admin/expedientes/{eid}/asignar", {"juez_id": str(juez_familiar.id)}).status_code == 200
+    assert juez_familiar.get(f"/expedientes/{eid}").json()["soy_juez"] is True
+
+
 def test_respuesta_a_propuesta_sin_modificar_contenido(negociacion, owner):
     actor, otra, mid = negociacion()
     otra.post(f"/mediaciones/{mid}/propuestas", {"texto": "Pago en dos partes"})

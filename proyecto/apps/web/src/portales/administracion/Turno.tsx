@@ -13,10 +13,14 @@ export default function Turno() {
   const [eleccion, setEleccion] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
 
-  async function asignar(expedienteId: string, numero: string) {
+  async function asignar(expedienteId: string, numero: string, materia: string) {
     const juez = eleccion[expedienteId];
-    const nombre = datos?.carga.find((c) => c.juez_id === juez)?.nombre;
-    if (!juez || !confirm(`¿Asignar el expediente ${numero} a ${nombre}?`)) return;
+    const candidato = datos?.carga.find((c) => c.juez_id === juez);
+    if (!juez || !candidato) return;
+    const avisoEspecialidad = candidato.especialidad !== materia
+      ? ` (nota: el expediente es ${t(materia)} y el juzgado es ${t(candidato.especialidad)})`
+      : '';
+    if (!confirm(`¿Asignar el expediente ${numero} a ${candidato.nombre}${avisoEspecialidad}?`)) return;
     if (await intentar(() => administracion.asignar(expedienteId, juez), setError)) recargar();
   }
 
@@ -33,7 +37,8 @@ export default function Turno() {
             <h2 id="h-turno" className="titulo-seccion">En turno ({datos.turno.length})</h2>
             {datos.turno.length === 0 && <p className="tarjeta texto-2">No hay expedientes por asignar.</p>}
             {datos.turno.map((e) => {
-              const elegibles = datos.carga.filter((c) => c.especialidad === e.materia);
+              const deMateria = datos.carga.filter((c) => c.especialidad === e.materia);
+              const otrosJueces = datos.carga.filter((c) => c.especialidad !== e.materia);
               return (
                 <article key={e.id} className="tarjeta">
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -43,13 +48,30 @@ export default function Turno() {
                   <SugerenciaTurno expedienteId={e.id} elegir={(juez) => setEleccion({ ...eleccion, [e.id]: juez })} />
                   <div className="fila" style={{ alignItems: 'flex-end' }}>
                     <div className="campo crece" style={{ minWidth: 220 }}>
-                      <label htmlFor={`juez-${e.id}`}>Juez</label>
+                      <label htmlFor={`juez-${e.id}`}>Juez ({datos.carga.length} disponibles)</label>
                       <select id={`juez-${e.id}`} value={eleccion[e.id] ?? ''} onChange={(ev) => setEleccion({ ...eleccion, [e.id]: ev.target.value })}>
-                        <option value="">Selecciona…</option>
-                        {elegibles.map((c) => <option key={c.juez_id} value={c.juez_id}>{c.nombre} · {c.juzgado} · {c.expedientes_activos} activos</option>)}
+                        <option value="">Selecciona un juez…</option>
+                        {deMateria.length > 0 && (
+                          <optgroup label={`Especialidad ${t(e.materia)} (afín a la materia)`}>
+                            {deMateria.map((c) => (
+                              <option key={c.juez_id} value={c.juez_id}>
+                                {c.nombre} · {t(c.especialidad)} · {c.juzgado} · {c.expedientes_activos} activos
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {otrosJueces.length > 0 && (
+                          <optgroup label="Otros juzgados disponibles">
+                            {otrosJueces.map((c) => (
+                              <option key={c.juez_id} value={c.juez_id}>
+                                {c.nombre} · {t(c.especialidad)} · {c.juzgado} · {c.expedientes_activos} activos
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                       </select>
                     </div>
-                    <button type="button" className="boton toga" disabled={!eleccion[e.id]} onClick={() => asignar(e.id, e.numero)}>Confirmar asignación</button>
+                    <button type="button" className="boton toga" disabled={!eleccion[e.id]} onClick={() => asignar(e.id, e.numero, e.materia)}>Confirmar asignación</button>
                   </div>
                 </article>
               );

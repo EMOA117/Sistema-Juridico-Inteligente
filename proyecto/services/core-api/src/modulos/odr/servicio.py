@@ -9,8 +9,10 @@ from compartido.cifrado import cifrar, descifrar
 from compartido.errores import NoEncontrado, ReglaNegocio
 from modulos.identidad.autorizacion import Principal
 from modulos.notificaciones.servicio import notificar
+from modulos.odr.moderacion import validar_lenguaje_pacifico
 
 ACTIVOS = ("EN_NEGOCIACION", "CON_MEDIADOR")
+ACTIVOS_MENSAJE = ("EN_NEGOCIACION", "CON_MEDIADOR", "PENDIENTE_FORMALIZACION")
 
 
 def _mediacion(c: Connection, mediacion_id: UUID, *, bloquear: bool = False) -> dict:
@@ -76,15 +78,18 @@ def _exigir_activa(m: dict) -> None:
 
 
 def enviar_mensaje(p: Principal, mediacion_id: UUID, texto: str) -> None:
+    validar_lenguaje_pacifico(texto)
     with transaccion(RolBD.ODR, p.usuario_id) as c:
         m = _mediacion(c, mediacion_id)
-        _exigir_activa(m)
+        if m["estado"] not in ACTIVOS_MENSAJE:
+            raise ReglaNegocio("La negociación no está abierta")
         c.execute("INSERT INTO schema_odr.mensaje (mediacion_id, autor_id, contenido_cifrado) VALUES (%s,%s,%s)",
                   (mediacion_id, p.usuario_id, cifrar(texto, f"mensaje:{mediacion_id}")))
         notificar(c, m["conflicto_id"], "MENSAJE_NUEVO", "mediacion", mediacion_id, excluir=p.usuario_id)
 
 
 def enviar_propuesta(p: Principal, mediacion_id: UUID, texto: str) -> None:
+    validar_lenguaje_pacifico(texto)
     with transaccion(RolBD.ODR, p.usuario_id) as c:
         m = _mediacion(c, mediacion_id)
         _exigir_activa(m)
