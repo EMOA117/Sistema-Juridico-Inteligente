@@ -6,6 +6,7 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -57,11 +58,27 @@ async def ciclo(_: FastAPI):
     cerrar_pools()
 
 
+def _normalizar_origen(valor: str) -> str:
+    limpio = valor.strip().rstrip("/")
+    partes = urlsplit(limpio)
+    if partes.scheme and partes.netloc:
+        return f"{partes.scheme}://{partes.netloc}"
+    return limpio
+
+
 def crear_app() -> FastAPI:
     app = FastAPI(title="Sistema Jurídico Inteligente · core-api", version="0.2.0", lifespan=ciclo)
-    origenes = [o.strip() for o in config().origen_web.split(",") if o.strip()]
-    app.add_middleware(CORSMiddleware, allow_origins=origenes, allow_credentials=False,
-                       allow_methods=["*"], allow_headers=["Authorization", "Content-Type", "Idempotency-Key"])
+    cfg = config()
+    origenes = list({_normalizar_origen(o) for o in cfg.origen_web.split(",") if o.strip()})
+    regex_nube = r"^https://[a-zA-Z0-9-]+\.vercel\.app$" if cfg.modo_demo_nube else None
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origenes,
+        allow_origin_regex=regex_nube,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    )
     errores.instalar(app)
     for r in ROUTERS:
         app.include_router(r)
