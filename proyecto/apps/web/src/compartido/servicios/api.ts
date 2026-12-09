@@ -1,5 +1,5 @@
 // Cliente HTTP hacia core-api (Vite reenvía /api → http://localhost:8000 en desarrollo).
-const BASE = import.meta.env.VITE_API_URL ?? '/api';
+const BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '');
 
 export class ErrorApi extends Error {
   constructor(public estado: number, mensaje: string) {

@@ -34,7 +34,15 @@ USUARIOS = [
 ]
 
 
+def ruta_credenciales() -> Path:
+    destino = os.environ.get("SJI_CREDENCIALES_PATH")
+    return Path(destino) if destino else (INFRA / "credenciales-demo.txt")
+
+
 def conectar() -> psycopg.Connection:
+    dsn = os.environ.get("SJI_PG_OWNER_DSN")
+    if dsn:
+        return psycopg.connect(dsn, row_factory=dict_row)
     env = dict(l.split("=", 1) for l in (INFRA / ".env").read_text().splitlines() if "=" in l and not l.startswith("#"))
     from compartido.config import config
     c = config()
@@ -124,9 +132,14 @@ def main() -> None:
                    "Necesito acordar la pensión alimenticia y el régimen de convivencias de nuestra hija tras la separación.",
                    "FAMILIAR")
 
-    (INFRA / "credenciales-demo.txt").write_text("\n".join(lineas) + "\n", encoding="utf-8")
-    os.chmod(INFRA / "credenciales-demo.txt", 0o600)
-    print(f"Datos sintéticos creados. Credenciales en {INFRA / 'credenciales-demo.txt'}")
+    archivo = ruta_credenciales()
+    archivo.parent.mkdir(parents=True, exist_ok=True)
+    archivo.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    try:
+        os.chmod(archivo, 0o600)
+    except OSError:
+        pass
+    print(f"Datos sintéticos creados. Credenciales en {archivo}")
 
 
 ANEXOS = {

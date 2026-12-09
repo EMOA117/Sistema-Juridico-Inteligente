@@ -105,6 +105,7 @@ export interface Mediacion {
   soy_mediador: boolean;
   tiene_mediador: boolean;
   invitacion: { estado: string; fecha_limite: string } | null;
+  enlace_invitacion_demo?: string | null;
   partes: { rol: string; nombre: string }[];
   mediador: { nombre: string; num_certificacion: string } | null;
   sesiones: SesionMediacion[];

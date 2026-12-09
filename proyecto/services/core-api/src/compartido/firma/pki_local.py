@@ -27,8 +27,41 @@ from compartido.firma import ResultadoFirma
 VIGENCIA = timedelta(days=365)
 
 
+ARCHIVOS_PKI = ("ca.crt", "ca.key", "tsa.crt", "tsa.key")
+
+
 def _dir() -> Path:
     return Path(config().pki_dir)
+
+
+def _restaurar_pki_desde_pg(d: Path) -> bool:
+    if config().almacen_modo.lower() != "postgres":
+        return False
+    from compartido.bd import RolBD, transaccion
+    with transaccion(RolBD.AUTH, None) as conn:
+        filas = {r["clave"]: bytes(r["datos"]) for r in conn.execute(
+            "SELECT clave, datos FROM nucleo_comun.objeto_almacen WHERE bucket='sji-pki'"
+        ).fetchall()}
+    if not all(n in filas for n in ARCHIVOS_PKI):
+        return False
+    d.mkdir(parents=True, exist_ok=True)
+    for n in ARCHIVOS_PKI:
+        (d / n).write_bytes(filas[n])
+    return True
+
+
+def _guardar_pki_en_pg(d: Path) -> None:
+    if config().almacen_modo.lower() != "postgres":
+        return
+    from compartido.bd import RolBD, transaccion
+    with transaccion(RolBD.AUTH, None) as conn:
+        for n in ARCHIVOS_PKI:
+            conn.execute(
+                "INSERT INTO nucleo_comun.objeto_almacen (bucket, clave, version_id, tipo_contenido, datos, bloqueo_worm)"
+                " VALUES ('sji-pki',%s,'raiz','application/octet-stream',%s,true)"
+                " ON CONFLICT (bucket, clave, version_id) DO NOTHING",
+                (n, (d / n).read_bytes()),
+            )
 
 
 def _nombre(cn: str, ou: str) -> x509.Name:
@@ -43,6 +76,10 @@ def inicializar(forzar: bool = False) -> Path:
     d = _dir()
     d.mkdir(parents=True, exist_ok=True)
     if (d / "ca.crt").exists() and not forzar:
+        _guardar_pki_en_pg(d)
+        return d
+    if not forzar and _restaurar_pki_desde_pg(d):
+        _materiales.cache_clear()
         return d
     ahora = datetime.now(timezone.utc)
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
@@ -66,6 +103,7 @@ def inicializar(forzar: bool = False) -> Path:
         datos = llave.private_bytes(pem, serialization.PrivateFormat.PKCS8, sin_cifrar)
         (d / nombre).write_bytes(cifrar(datos.decode(), f"pki:{nombre}"))
         (d / nombre).chmod(0o600)
+    _guardar_pki_en_pg(d)
     _materiales.cache_clear()
     return d
 

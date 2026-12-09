@@ -18,9 +18,9 @@ from fastapi.testclient import TestClient
 from compartido.cifrado import cifrar
 from compartido.config import config
 from modulos.identidad.credenciales import hash_password
-from herramientas.sembrar import INFRA, conectar
+from herramientas.sembrar import INFRA, conectar, ruta_credenciales
 
-CREDENCIALES = INFRA / "credenciales-demo.txt"
+CREDENCIALES = ruta_credenciales()
 HOY = date.today()
 
 JUECES_NUEVOS = [  # correo, nombre, cargo, materia, juzgado

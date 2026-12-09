@@ -26,8 +26,10 @@ build/
 Thumbs.db
 *.tsbuildinfo
 
-# Credenciales de demostración generadas localmente
+# Credenciales de demostración generadas localmente o para nube
 credenciales-demo.txt
+credenciales-nube.txt
+variables-render.env
 
 # PKI de demostración (llaves locales)
 proyecto/infrastructure/local/pki/

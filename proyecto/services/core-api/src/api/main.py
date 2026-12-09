@@ -1,6 +1,9 @@
 """Núcleo transaccional (core-api). Ejecutar: uvicorn api.main:app --app-dir src --port 8000"""
+import logging
 import subprocess
 import sys
+import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -23,12 +26,34 @@ from modulos.orientacion.router import router as orientacion
 ROUTERS = [identidad, personal, orientacion, odr, invitaciones, canalizacion, judicial, administracion, notificaciones, documentos, ia]
 
 
+def _ciclo_tareas(detener: threading.Event) -> None:
+    from tareas import envio_notificaciones, eventos_pendientes, vencimiento_invitaciones
+    log = logging.getLogger("tareas.integradas")
+    cfg = config()
+    ultima_diaria = 0.0
+    while not detener.is_set():
+        try:
+            eventos_pendientes.procesar()
+            if cfg.smtp_host and cfg.smtp_host.lower() not in ("", "none", "desactivado"):
+                envio_notificaciones.despachar_lote()
+            if time.time() - ultima_diaria > 3600:
+                ultima_diaria = time.time()
+                vencimiento_invitaciones.ejecutar()
+        except Exception:  # noqa: BLE001
+            log.exception("Error en ciclo integrado de tareas")
+        detener.wait(cfg.intervalo_tareas_s)
+
+
 @asynccontextmanager
 async def ciclo(_: FastAPI):
+    detener = threading.Event()
     if config().sembrar_demo:
         # Proceso aparte: la siembra recorre la API con su propia configuración y no bloquea el arranque.
         subprocess.Popen([sys.executable, "-m", "herramientas.semilla"], cwd=Path(__file__).resolve().parents[1])
+    if config().tareas_integradas:
+        threading.Thread(target=_ciclo_tareas, args=(detener,), daemon=True).start()
     yield
+    detener.set()
     cerrar_pools()
 
 

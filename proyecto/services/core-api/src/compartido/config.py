@@ -12,6 +12,7 @@ class Config(BaseSettings):
     pg_port: int = 5433
     pg_db: str = "sji"
     pg_password: str
+    pg_sslmode: str = "prefer"
     jwt_clave: str
     llave_cifrado: str
     duracion_sesion_min: int = 15
@@ -22,7 +23,8 @@ class Config(BaseSettings):
     remitente: str = "Plataforma Jurídica Inteligente <avisos@plataforma-juridica.test>"
     plazo_invitacion_dias: int = 10
     intervalo_tareas_s: int = 15
-    # Almacén de objetos compatible con S3 (RustFS en local) y PKI de demostración.
+    # Almacén de objetos: "s3" (RustFS/S3 compatible) o "postgres" (tabla WORM en Neon/PostgreSQL para nube gratuita).
+    almacen_modo: str = "s3"
     s3_url: str = "http://localhost:9000"
     s3_access_key: str = ""
     s3_secret_key: str = ""
@@ -33,11 +35,14 @@ class Config(BaseSettings):
     ia_token: str = ""
     ia_timeout_s: float = 30.0
     sembrar_demo: bool = False                    # solo entorno local: siembra datos sintéticos al arrancar si faltan
+    tareas_integradas: bool = False               # ejecuta tareas en hilo interno (útil en plan gratuito de Render)
+    modo_demo_nube: bool = False                  # expone enlace de invitación en sala cuando no hay Mailpit
     pki_dir: str = str(Path(__file__).resolve().parents[4] / "infrastructure" / "local" / "pki")
 
     def dsn(self, login: str) -> str:
         return (f"host={self.pg_host} port={self.pg_port} dbname={self.pg_db} "
-                f"user={login} password={self.pg_password} application_name=core-api-{login}")
+                f"user={login} password={self.pg_password} sslmode={self.pg_sslmode} "
+                f"application_name=core-api-{login}")
 
 
 @lru_cache

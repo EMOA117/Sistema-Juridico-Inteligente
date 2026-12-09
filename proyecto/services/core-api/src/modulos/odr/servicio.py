@@ -6,6 +6,7 @@ from psycopg import Connection
 from compartido.auditoria.bitacora import registrar
 from compartido.bd import RolBD, transaccion
 from compartido.cifrado import cifrar, descifrar
+from compartido.config import config
 from compartido.errores import NoEncontrado, ReglaNegocio
 from modulos.identidad.autorizacion import Principal
 from modulos.notificaciones.servicio import notificar
@@ -47,13 +48,23 @@ def detalle(p: Principal, mediacion_id: UUID) -> dict:
                          " WHERE mediacion_id=%s ORDER BY creado_en", (mediacion_id,)).fetchall()
         props = c.execute("SELECT id, autor_id, contenido_cifrado, estado, creado_en FROM schema_odr.propuesta"
                           " WHERE mediacion_id=%s ORDER BY creado_en", (mediacion_id,)).fetchall()
-        inv = c.execute("SELECT estado, fecha_limite FROM schema_odr.invitacion WHERE mediacion_id=%s"
+        inv = c.execute("SELECT id, estado, fecha_limite FROM schema_odr.invitacion WHERE mediacion_id=%s"
                         " ORDER BY creado_en DESC LIMIT 1", (mediacion_id,)).fetchone()
         partes = c.execute("SELECT rol, nombre FROM nucleo_comun.parte WHERE conflicto_id=%s ORDER BY rol DESC",
                            (m["conflicto_id"],)).fetchall()
         mediador = c.execute("SELECT * FROM schema_odr.mediador_publico(%s)", (mediacion_id,)).fetchone() if m["mediador_id"] else None
         sesiones = c.execute("SELECT id, inicio, duracion_min, modalidad, enlace, estado FROM schema_odr.sesion_mediacion"
                              " WHERE mediacion_id=%s AND estado='PROGRAMADA' ORDER BY inicio", (mediacion_id,)).fetchall()
+
+    enlace_demo = None
+    if config().modo_demo_nube and inv and m["estado"] == "INVITACION_ENVIADA" and m["solicitante_id"] == p.usuario_id:
+        with transaccion(RolBD.TAREAS, None) as ct:
+            notif = ct.execute(
+                "SELECT enlace_cifrado FROM nucleo_comun.notificacion WHERE entidad='invitacion' AND entidad_id=%s",
+                (inv["id"],),
+            ).fetchone()
+        if notif and notif["enlace_cifrado"]:
+            enlace_demo = descifrar(notif["enlace_cifrado"], f"enlace:{inv['id']}")
 
     def autor(uid):
         return "yo" if uid == p.usuario_id else ("mediador" if uid == m["mediador_id"] else "otra_parte")
@@ -62,7 +73,9 @@ def detalle(p: Principal, mediacion_id: UUID) -> dict:
         "id": str(m["id"]), "folio": m["folio"], "materia": m["materia"], "estado": m["estado"],
         "resultado": m["resultado"], "conflicto_id": str(m["conflicto_id"]),
         "soy_mediador": m["mediador_id"] == p.usuario_id, "tiene_mediador": m["mediador_id"] is not None,
-        "invitacion": inv, "partes": partes, "mediador": mediador,
+        "invitacion": inv and {"estado": inv["estado"], "fecha_limite": inv["fecha_limite"]},
+        "enlace_invitacion_demo": enlace_demo,
+        "partes": partes, "mediador": mediador,
         "sesiones": [{**x, "id": str(x["id"])} for x in sesiones],
         "mensajes": [{"id": str(x["id"]), "autor": autor(x["autor_id"]), "nombre": nombres.get(x["autor_id"], "Mediador"),
                       "texto": descifrar(x["contenido_cifrado"], f"mensaje:{mediacion_id}"), "fecha": x["creado_en"]} for x in msgs],

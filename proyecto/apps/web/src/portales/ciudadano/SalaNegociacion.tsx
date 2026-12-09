@@ -19,6 +19,7 @@ export default function SalaNegociacion() {
   const { datos: m, error: errorCarga, recargar } = useDatos(() => odr.detalle(id), [id]);
   const [tipo, setTipo] = useState<'mensaje' | 'propuesta'>('mensaje');
   const [texto, setTexto] = useState('');
+  const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
 
   async function responder(pid: string, estado: 'ACEPTADA' | 'RECHAZADA') {
@@ -71,7 +72,22 @@ export default function SalaNegociacion() {
           <strong>Espacio confidencial y libre de violencia.</strong> Mensajes y propuestas se moderan para mantener un diálogo respetuoso y nunca se transfieren al expediente judicial si deciden ir a juicio.
         </AvisoConfidencial>
         <MensajeError>{error}</MensajeError>
-        {m.estado === 'INVITACION_ENVIADA' && <p className="aviso-confidencial">Esperamos a que la otra parte acepte la invitación para abrir la conversación.</p>}
+        {m.estado === 'INVITACION_ENVIADA' && (
+          <div className="aviso-confidencial">
+            <div className="columna" style={{ gap: 8 }}>
+              <span>Esperamos a que la otra parte acepte la invitación para abrir la conversación.</span>
+              {m.enlace_invitacion_demo && (
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span className="pequeno"><strong>Enlace de invitación (demo en nube):</strong> <code className="mono">{`${window.location.origin}${m.enlace_invitacion_demo}`}</code></span>
+                  <button type="button" className="boton secundario" style={{ minHeight: 34, padding: '0 10px', fontSize: 13 }}
+                    onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}${m.enlace_invitacion_demo}`); setCopiado(true); setTimeout(() => setCopiado(false), 2500); }}>
+                    {copiado ? '✓ Copiado' : 'Copiar enlace'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="fila">
           <section className="tarjeta" aria-labelledby="h-conv" style={{ flex: '2 1 520px', minWidth: 0 }}>
