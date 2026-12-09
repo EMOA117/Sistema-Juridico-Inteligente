@@ -5,6 +5,7 @@ Uso desde `proyecto/services/core-api`:
 
     uv run python -m herramientas.inicializar_nube "postgresql://usuario:clave@ep-xxx.neon.tech/neondb?sslmode=require"
 """
+import base64
 import os
 import secrets
 import sys
@@ -100,7 +101,7 @@ def main() -> int:
     previas = _leer_env_existente(ruta_vars)
     pg_app_password = previas.get("SJI_PG_PASSWORD") or secrets.token_urlsafe(24)
     jwt_clave = previas.get("SJI_JWT_CLAVE") or secrets.token_urlsafe(36)
-    llave_cifrado = previas.get("SJI_LLAVE_CIFRADO") or secrets.token_urlsafe(36)
+    llave_cifrado = previas.get("SJI_LLAVE_CIFRADO") or base64.b64encode(secrets.token_bytes(32)).decode()
 
     print(f"1/4 Conectando a {pg_host}:{pg_port}/{pg_db} ...")
     with psycopg.connect(dsn_owner, autocommit=True, row_factory=dict_row) as conn:
